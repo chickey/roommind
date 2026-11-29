@@ -21,7 +21,7 @@ import { RsScheduleBase } from "./shared/rs-schedule-base";
 import { inputStyles } from "../styles/input-styles";
 import { priceShiftLabel } from "./room-detail/rs-price-shift";
 import { isAdmin, isEditableSchedule, readWeek } from "../utils/schedule-api";
-import { dayTimes, nowInZone, type Week } from "../utils/schedule-week";
+import { biweeklyScheduleIndex, dayTimes, nowInZone, type Week } from "../utils/schedule-week";
 import "./shared/rs-list-row";
 import "./shared/rs-info-icon";
 import "./schedule/rs-schedule-create";
@@ -104,6 +104,10 @@ export class RsScheduleSettings extends RsScheduleBase {
   @property({ type: Boolean }) public occupancyEco = false;
   /** Default name of a schedule created from the dialog. */
   @property({ type: String }) public roomName = "";
+  /** "biweekly" alternates between two schedules every other ISO week. */
+  @property({ type: String }) public scheduleCycle: "weekly" | "biweekly" = "weekly";
+  /** Swaps which of the two schedules is active on even vs odd ISO weeks. */
+  @property({ type: Boolean }) public scheduleCycleOffset = false;
 
   @state() private _creating = false;
   /** Week of the active schedule for today's timeline; `_weekKey` = what it was read for. */
@@ -205,6 +209,11 @@ export class RsScheduleSettings extends RsScheduleBase {
   private _renderViewMode() {
     const l = this.hass.language;
     const hasMultiple = this.schedules.length >= 2;
+    const isBiweekly =
+      this.scheduleCycle === "biweekly" &&
+      this.schedules.length >= 2 &&
+      !this.scheduleSelectorEntity;
+    const activeWeek = isBiweekly ? biweeklyScheduleIndex(this.scheduleCycleOffset) : -1;
     const unit = tempUnit(this.hass);
     const fmt = (c: number) => formatTempLocale(c, this.hass, 0, 1);
     const band = (heat: number, cool: number) =>
@@ -219,6 +228,9 @@ export class RsScheduleSettings extends RsScheduleBase {
           ? this.schedules.map((schedule, index) => {
               const state = this._getScheduleState(index, this.schedules.length);
               const name = this._getFriendlyName(schedule.entity_id);
+              const weekSuffix = isBiweekly
+                ? ` · ${localize(index === activeWeek ? "schedule.biweekly_this_week" : "schedule.biweekly_next_week", l)}`
+                : "";
               return html`
                 <rs-list-row
                   clickable
@@ -227,7 +239,7 @@ export class RsScheduleSettings extends RsScheduleBase {
                   icon-label=${localize("detail.more_info", l)}
                   .iconColor=${state === "active" ? "var(--primary-color)" : ""}
                   .heading=${hasMultiple ? `${index + 1} · ${name}` : name}
-                  .secondary=${[this._getStatusText(index, state), this._usage(schedule.entity_id)]
+                  .secondary=${[this._getStatusText(index, state) + weekSuffix, this._usage(schedule.entity_id)]
                     .filter(Boolean)
                     .join(" · ")}
                   @row-click=${open("schedule")}
@@ -454,10 +466,64 @@ export class RsScheduleSettings extends RsScheduleBase {
         this.schedules.length,
         localize("schedule.selector_label", l),
         "",
-        localize("schedule.selector_warning", l),
+        this.schedules.length === 2 && this.scheduleCycle === "biweekly"
+          ? ""
+          : localize("schedule.selector_warning", l),
         (value) => this._onSelectorEntityChange(value),
       )}
+      ${this._renderBiweeklySection(l)}
     `;
+  }
+
+  private _renderBiweeklySection(l: string) {
+    if (this.schedules.length !== 2 || this.scheduleSelectorEntity) return nothing;
+    const isBiweekly = this.scheduleCycle === "biweekly";
+    return html`
+      <div class="selector-section">
+        <rs-list-row
+          switch
+          wrap
+          icon="mdi:calendar-refresh"
+          .heading=${localize("schedule.biweekly_toggle_label", l)}
+          .secondary=${localize("schedule.biweekly_toggle_sub", l)}
+          .checked=${isBiweekly}
+          @toggle-changed=${(e: CustomEvent<boolean>) =>
+            this._onScheduleCycleChanged(e.detail)}
+        ></rs-list-row>
+        ${isBiweekly
+          ? html`<rs-list-row
+              switch
+              wrap
+              icon="mdi:swap-horizontal"
+              .heading=${localize("schedule.biweekly_offset_label", l)}
+              .secondary=${localize("schedule.biweekly_offset_sub", l)}
+              .checked=${this.scheduleCycleOffset}
+              @toggle-changed=${(e: CustomEvent<boolean>) =>
+                this._onScheduleCycleOffsetChanged(e.detail)}
+            ></rs-list-row>`
+          : nothing}
+      </div>
+    `;
+  }
+
+  private _onScheduleCycleChanged(enabled: boolean) {
+    this.dispatchEvent(
+      new CustomEvent("schedule-cycle-changed", {
+        detail: { value: enabled ? "biweekly" : "weekly" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private _onScheduleCycleOffsetChanged(offset: boolean) {
+    this.dispatchEvent(
+      new CustomEvent("schedule-cycle-offset-changed", {
+        detail: { value: offset },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   /**

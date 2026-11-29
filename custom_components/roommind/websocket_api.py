@@ -208,6 +208,8 @@ _ROOM_SAVE_FIELDS = (
     "override_duration_minutes",
     "mold_enabled",
     "mold_prevention_intensity",
+    "schedule_cycle",
+    "schedule_cycle_offset",
 )
 
 # Same limits as the room climate entity; also turns away nan/inf
@@ -663,6 +665,8 @@ async def websocket_list_rooms(
         ),
         vol.Optional("mold_enabled"): bool,
         vol.Optional("mold_prevention_intensity"): vol.In(["", "light", "medium", "strong"]),
+        vol.Optional("schedule_cycle"): vol.In(["weekly", "biweekly"]),
+        vol.Optional("schedule_cycle_offset"): bool,
     }
 )
 @websocket_api.async_response

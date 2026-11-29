@@ -153,6 +153,11 @@ const ROOM_FIELDS: [string, RoomFieldSync][] = [
     "schedule_selector_entity",
     plain("_scheduleSelectorEntity", (c) => c?.schedule_selector_entity ?? ""),
   ],
+  ["schedule_cycle", plain("_scheduleCycle", (c) => c?.schedule_cycle ?? "weekly")],
+  [
+    "schedule_cycle_offset",
+    plain("_scheduleCycleOffset", (c) => c?.schedule_cycle_offset ?? false),
+  ],
   ["comfort_heat", plain("_comfortHeat", (c) => c?.comfort_heat ?? c?.comfort_temp ?? 21.0)],
   ["comfort_cool", plain("_comfortCool", (c) => c?.comfort_cool ?? 24.0)],
   ["eco_heat", plain("_ecoHeat", (c) => c?.eco_heat ?? c?.eco_temp ?? 17.0)],
@@ -304,6 +309,8 @@ export class RsRoomDetail extends LitElement {
   @state() private _climateMode: ClimateMode = "auto";
   @state() private _schedules: ScheduleEntry[] = [];
   @state() private _scheduleSelectorEntity = "";
+  @state() private _scheduleCycle: "weekly" | "biweekly" = "weekly";
+  @state() private _scheduleCycleOffset = false;
   @state() private _comfortHeat = 21.0;
   @state() private _comfortCool = 24.0;
   @state() private _ecoHeat = 17.0;
@@ -725,6 +732,8 @@ export class RsRoomDetail extends LitElement {
           .presenceActive=${this._presenceActive()}
           .occupancyEco=${this._occupancyEcoEnabled && this._selectedOccupancySensors.size > 0}
           .editing=${false}
+          .scheduleCycle=${this._scheduleCycle}
+          .scheduleCycleOffset=${this._scheduleCycleOffset}
           @preheat-changed=${this._onPreheatChanged}
           @follow-device-setpoint-changed=${this._onFollowDeviceSetpointChanged}
         ></rs-schedule-settings>
@@ -950,8 +959,12 @@ export class RsRoomDetail extends LitElement {
             .roomName=${this._displayName || this.area.name}
             .rooms=${this.rooms}
             .roomId=${this.area.area_id}
+            .scheduleCycle=${this._scheduleCycle}
+            .scheduleCycleOffset=${this._scheduleCycleOffset}
             @schedules-changed=${this._onSchedulesChanged}
             @schedule-selector-changed=${this._onScheduleSelectorChanged}
+            @schedule-cycle-changed=${this._onScheduleCycleChanged}
+            @schedule-cycle-offset-changed=${this._onScheduleCycleOffsetChanged}
             @open-schedule-editor=${this._onOpenScheduleEditor}
           ></rs-schedule-settings>
         </rs-edit-dialog>`;
@@ -1287,6 +1300,16 @@ export class RsRoomDetail extends LitElement {
 
   private _onScheduleSelectorChanged(e: CustomEvent<{ value: string }>) {
     this._scheduleSelectorEntity = e.detail.value;
+    this._autoSave();
+  }
+
+  private _onScheduleCycleChanged(e: CustomEvent<{ value: "weekly" | "biweekly" }>) {
+    this._scheduleCycle = e.detail.value;
+    this._autoSave();
+  }
+
+  private _onScheduleCycleOffsetChanged(e: CustomEvent<{ value: boolean }>) {
+    this._scheduleCycleOffset = e.detail.value;
     this._autoSave();
   }
 

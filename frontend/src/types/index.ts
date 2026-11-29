@@ -225,6 +225,10 @@ export interface RoomConfig {
   climate_mode: ClimateMode;
   schedules: ScheduleEntry[];
   schedule_selector_entity: string;
+  /** "biweekly" alternates between two schedules on a 2-week ISO-week cycle. */
+  schedule_cycle?: "weekly" | "biweekly";
+  /** Swaps which of the two schedules is active on even vs odd ISO weeks. */
+  schedule_cycle_offset?: boolean;
   comfort_temp?: number;
   eco_temp?: number;
   comfort_heat: number;

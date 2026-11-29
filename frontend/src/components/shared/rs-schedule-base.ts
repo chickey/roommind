@@ -325,7 +325,7 @@ export abstract class RsScheduleBase extends LitElement {
             : nothing
         }
         ${
-          count > 1 && !this.selectorEntity
+          count > 1 && !this.selectorEntity && selectorWarning
             ? html`
                 <div class="selector-warning">
                   <ha-icon icon="mdi:alert-outline"></ha-icon>

@@ -9,6 +9,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
+SCHEDULE_CYCLE_BIWEEKLY = "biweekly"
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
@@ -473,6 +475,17 @@ def make_preheat_lead_resolver(schedule_blocks: dict | None, room: dict) -> Call
     return lead
 
 
+def _biweekly_schedule_index(ts: float, offset: bool = False) -> int:
+    """Return 0 or 1 for a 2-week alternating cycle based on ISO week number.
+
+    Even ISO weeks → 0, odd → 1 by default; ``offset=True`` swaps them, letting
+    the user shift which week is "week 1" without renaming their helpers.
+    """
+    dt = datetime.fromtimestamp(ts, tz=UTC)
+    iso_week = dt.isocalendar()[1]
+    return (iso_week % 2) ^ (1 if offset else 0)
+
+
 def resolve_schedule_index(
     hass: HomeAssistant,
     room: dict,
@@ -494,6 +507,8 @@ def resolve_schedule_index(
 
     selector_entity = room.get(selector_key, "")
     if not selector_entity:
+        if room.get("schedule_cycle") == SCHEDULE_CYCLE_BIWEEKLY and len(schedules) >= 2:
+            return _biweekly_schedule_index(time.time(), bool(room.get("schedule_cycle_offset", False)))
         return 0
 
     state = hass.states.get(selector_entity)
