@@ -529,21 +529,41 @@ export const DAY_GROUPS = {
   all: [0, 1, 2, 3, 4, 5, 6],
 } as const;
 
-/** ISO week number (1–53) for a given UTC date. */
-export function isoWeek(date = new Date()): number {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+/** ISO date string (YYYY-MM-DD) for the Monday of the week containing `date`. */
+export function mondayOf(date = new Date()): string {
+  const d = new Date(date);
+  const day = d.getDay(); // 0 = Sun
+  const diff = day === 0 ? -6 : 1 - day; // shift to Monday
+  d.setDate(d.getDate() + diff);
+  return d.toISOString().slice(0, 10);
 }
 
 /**
- * Which biweekly schedule index (0 or 1) is active for a given date.
- * Even ISO weeks → 0, odd → 1 by default; `offset: true` swaps them.
- * Mirrors `_biweekly_schedule_index` in the backend's schedule_utils.py.
+ * Returns true when the schedule should be active this week.
+ * Mirrors `is_schedule_week_active` in the backend's schedule_utils.py.
  */
-export function biweeklyScheduleIndex(offset = false, date = new Date()): 0 | 1 {
-  return ((isoWeek(date) % 2) ^ (offset ? 1 : 0)) as 0 | 1;
+export function isScheduleWeekActive(
+  interval: number,
+  anchor: string,
+  date = new Date(),
+): boolean {
+  if (interval <= 1 || !anchor) return true;
+  const anchorMonday = new Date(anchor);
+  anchorMonday.setDate(anchorMonday.getDate() - ((anchorMonday.getDay() + 6) % 7));
+  const currentMonday = new Date(date);
+  currentMonday.setDate(currentMonday.getDate() - ((currentMonday.getDay() + 6) % 7));
+  const msPerWeek = 7 * 24 * 60 * 60 * 1000;
+  const weeksElapsed = Math.round((currentMonday.getTime() - anchorMonday.getTime()) / msPerWeek);
+  return weeksElapsed % interval === 0;
+}
+
+/** ISO date string (YYYY-MM-DD) of the Monday `weeksFromNow` weeks ahead (negative = past). */
+export function anchorWeekDate(weeksFromNow = 0, date = new Date()): string {
+  const monday = new Date(date);
+  const day = monday.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  monday.setDate(monday.getDate() + diff + weeksFromNow * 7);
+  return monday.toISOString().slice(0, 10);
 }
 
 /** Weekday (0 = Monday) and minute of the day in a time zone, for the "now" marker. */

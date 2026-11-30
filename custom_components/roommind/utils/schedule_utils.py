@@ -6,10 +6,8 @@ import logging
 import math
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
-
-SCHEDULE_CYCLE_BIWEEKLY = "biweekly"
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -475,15 +473,34 @@ def make_preheat_lead_resolver(schedule_blocks: dict | None, room: dict) -> Call
     return lead
 
 
-def _biweekly_schedule_index(ts: float, offset: bool = False) -> int:
-    """Return 0 or 1 for a 2-week alternating cycle based on ISO week number.
+def is_schedule_week_active(room: dict, ts: float | None = None) -> bool:
+    """Return True if the room's schedule should be active this week.
 
-    Even ISO weeks → 0, odd → 1 by default; ``offset=True`` swaps them, letting
-    the user shift which week is "week 1" without renaming their helpers.
+    When ``schedule_week_interval`` is 1 (the default), always returns True.
+    With interval=2 and an ISO-date ``schedule_week_anchor``, returns True
+    every other week starting from the anchor's Monday, mirroring the iCal
+    RRULE FREQ=WEEKLY;INTERVAL=2 semantics used by the HA calendar.
     """
-    dt = datetime.fromtimestamp(ts, tz=UTC)
-    iso_week = dt.isocalendar()[1]
-    return (iso_week % 2) ^ (1 if offset else 0)
+    try:
+        interval = int(room.get("schedule_week_interval", 1))
+    except (TypeError, ValueError):
+        return True
+    if interval <= 1:
+        return True
+    anchor_str = room.get("schedule_week_anchor", "")
+    if not anchor_str:
+        return True
+    try:
+        anchor = date.fromisoformat(str(anchor_str))
+    except (ValueError, TypeError):
+        return True
+    now = time.time() if ts is None else ts
+    current = datetime.fromtimestamp(now, tz=UTC).date()
+    # Align both to Monday of their respective week
+    anchor_monday = anchor - timedelta(days=anchor.weekday())
+    current_monday = current - timedelta(days=current.weekday())
+    weeks_elapsed = (current_monday - anchor_monday).days // 7
+    return weeks_elapsed % interval == 0
 
 
 def resolve_schedule_index(
@@ -505,10 +522,11 @@ def resolve_schedule_index(
     if not schedules:
         return -1
 
+    if not is_schedule_week_active(room):
+        return -1
+
     selector_entity = room.get(selector_key, "")
     if not selector_entity:
-        if room.get("schedule_cycle") == SCHEDULE_CYCLE_BIWEEKLY and len(schedules) >= 2:
-            return _biweekly_schedule_index(time.time(), bool(room.get("schedule_cycle_offset", False)))
         return 0
 
     state = hass.states.get(selector_entity)
