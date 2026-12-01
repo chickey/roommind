@@ -22,6 +22,7 @@ import { inputStyles } from "../styles/input-styles";
 import { priceShiftLabel } from "./room-detail/rs-price-shift";
 import { isAdmin, isEditableSchedule, readWeek } from "../utils/schedule-api";
 import { anchorWeekDate, isScheduleWeekActive, mondayOf, dayTimes, nowInZone, type Week } from "../utils/schedule-week";
+import { getSelectValue } from "../utils/events";
 import "./shared/rs-list-row";
 import "./shared/rs-info-icon";
 import "./schedule/rs-schedule-create";
@@ -496,17 +497,17 @@ export class RsScheduleSettings extends RsScheduleBase {
                     .value=${anchor}
                     @selected=${(e: Event) => {
                       e.stopPropagation();
-                      const val = (e.target as HTMLElement & { value: string }).value;
+                      const val = getSelectValue(e);
                       if (val) this._onWeekAnchorChanged(val);
                     }}
                     @closed=${(e: Event) => e.stopPropagation()}
                     fixedMenuPosition
                     naturalMenuWidth
                   >
-                    <ha-list-item .value=${thisMonday}>
+                    <ha-list-item value=${thisMonday}>
                       ${localize("schedule.week_anchor_this", l)}
                     </ha-list-item>
-                    <ha-list-item .value=${nextMonday}>
+                    <ha-list-item value=${nextMonday}>
                       ${localize("schedule.week_anchor_next", l)}
                     </ha-list-item>
                   </ha-select>
