@@ -22,7 +22,6 @@ import { inputStyles } from "../styles/input-styles";
 import { priceShiftLabel } from "./room-detail/rs-price-shift";
 import { isAdmin, isEditableSchedule, readWeek } from "../utils/schedule-api";
 import { anchorWeekDate, isScheduleWeekActive, mondayOf, dayTimes, nowInZone, type Week } from "../utils/schedule-week";
-import { getSelectValue } from "../utils/events";
 import "./shared/rs-list-row";
 import "./shared/rs-info-icon";
 import "./schedule/rs-schedule-create";
@@ -491,27 +490,21 @@ export class RsScheduleSettings extends RsScheduleBase {
         ${every2
           ? html`
               <div class="selector-section">
-                <rs-field .info=${localize("schedule.week_anchor_hint", l)}>
-                  <ha-select
-                    .label=${localize("schedule.week_anchor_label", l)}
-                    .value=${anchor}
-                    @selected=${(e: Event) => {
-                      e.stopPropagation();
-                      const val = getSelectValue(e);
-                      if (val) this._onWeekAnchorChanged(val);
-                    }}
-                    @closed=${(e: Event) => e.stopPropagation()}
-                    fixedMenuPosition
-                    naturalMenuWidth
-                  >
-                    <ha-list-item value=${thisMonday}>
-                      ${localize("schedule.week_anchor_this", l)}
-                    </ha-list-item>
-                    <ha-list-item value=${nextMonday}>
-                      ${localize("schedule.week_anchor_next", l)}
-                    </ha-list-item>
-                  </ha-select>
-                </rs-field>
+                <rs-list-row
+                  clickable
+                  icon=${anchor === thisMonday ? "mdi:radiobox-marked" : "mdi:radiobox-blank"}
+                  .heading=${localize("schedule.week_anchor_this", l)}
+                  .secondary=${localize("schedule.week_anchor_hint", l)}
+                  ?selected=${anchor === thisMonday}
+                  @click=${() => this._onWeekAnchorChanged(thisMonday)}
+                ></rs-list-row>
+                <rs-list-row
+                  clickable
+                  icon=${anchor === nextMonday ? "mdi:radiobox-marked" : "mdi:radiobox-blank"}
+                  .heading=${localize("schedule.week_anchor_next", l)}
+                  ?selected=${anchor === nextMonday}
+                  @click=${() => this._onWeekAnchorChanged(nextMonday)}
+                ></rs-list-row>
               </div>
             `
           : nothing}
